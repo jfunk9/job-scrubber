@@ -1540,11 +1540,14 @@ def write_results(all_jobs, firm_errors=None):
         json.dump(payload, f, indent=2)
     print(f"\n[+] Wrote {len(all_jobs)} jobs to {OUTPUT_JSON}")
 
-    # Mirror only the dashboard HTML to the GitHub repo (NOT jobs.json — that's
-    # written by the GitHub Actions cron so we don't get merge conflicts when
-    # both local and cloud runs touch the same file). When running INSIDE the
-    # Actions runner, GITHUB_REPO_DIR has been overridden to cwd by scrape.yml,
-    # so jobs.json gets written directly to the repo root by write_results above.
+    # Mirror only the dashboard HTML to the GitHub repo, never jobs.json: the
+    # repo's jobs.json is written by the workflow's own run, so a local run and a
+    # workflow run never both touch that file. 2026-12-03: WAS "that's written by
+    # the GitHub Actions cron"; NOW "the workflow's own run": scrape.yml has had
+    # no cron since 2026-09-14 (workflow_dispatch only, run by hand). When running
+    # INSIDE the Actions runner, GITHUB_REPO_DIR has been overridden to cwd by
+    # scrape.yml, so jobs.json gets written directly to the repo root by
+    # write_results above.
     in_ci = os.environ.get("GITHUB_ACTIONS") == "true" or GITHUB_REPO_DIR == os.getcwd()
     try:
         os.makedirs(GITHUB_REPO_DIR, exist_ok=True)
@@ -1556,8 +1559,12 @@ def write_results(all_jobs, firm_errors=None):
                 shutil.copy2(src_path, dst_path)
                 print(f"[+] Copied {fname} -> {dst_path}")
         if not in_ci:
-            print(f"\n  >> Local run: jobs.json stays local. The daily GitHub")
-            print(f"     Actions cron updates the live dashboard.")
+            # 2026-12-03: WAS "The daily GitHub Actions cron updates the live dashboard." NOW the two lines below:
+            # the workflow has had no schedule since 2026-09-14 (scrape.yml: workflow_dispatch only), so the live page
+            # changes only when the workflow is run by hand, and a local run (the owner's button on his own machine)
+            # never changes it.
+            print(f"\n  >> Local run: jobs.json stays local. The live dashboard")
+            print(f"     changes only when the workflow is run by hand (no schedule).")
             print(f"  >> If you want to publish NOW: manually trigger the workflow")
             print(f"     at https://github.com/jfunk9/job-scrubber/actions")
         else:
